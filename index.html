@@ -3,13 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <!-- Apple Web App / Mobile Friendly Meta Tags -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="BioLog">
-    <meta name="theme-color" content="#0f172a">
-    <title>BioLog — Offline Biometric Attendance</title>
-    <!-- Tailwind CSS -->
+    <title>BioLog - Offline Biometric Attendance</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,297 +12,344 @@
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
         }
-        /* Smooth pulse animation for biometric scan modal */
-        @keyframes scan-pulse {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.12); opacity: 0.7; }
-        }
-        .animate-scan-pulse {
-            animation: scan-pulse 1.4s ease-in-out infinite;
-        }
-        /* Custom scrollbar for clean look */
-        ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.4);
-            border-radius: 9999px;
-        }
-        /* Safe area padding for iOS notch/home bar */
         .pb-safe {
-            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+            padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
         }
         .bottom-nav-safe {
             padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.9; }
+            70% { transform: scale(1.25); opacity: 0; }
+            100% { transform: scale(1.25); opacity: 0; }
+        }
+        .fingerprint-ring {
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        /* ================= PRINT STYLES: SIDE-BY-SIDE CS FORM 48 ================= */
+        #dtrPrintContainer {
+            display: none;
+        }
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 8mm;
+            }
+            body {
+                background: #fff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #appShell,
+            #scanModal,
+            #pinModal,
+            #clearModal,
+            #toast {
+                display: none !important;
+            }
+            #dtrPrintContainer {
+                display: flex !important;
+                width: 100%;
+                gap: 10mm;
+                justify-content: space-between;
+                align-items: flex-start;
+                font-family: "Times New Roman", Times, serif;
+                color: #000;
+            }
+            .dtr-half {
+                width: 48%;
+                box-sizing: border-box;
+                font-size: 9.5pt;
+                line-height: 1.15;
+            }
+            .dtr-title {
+                text-align: center;
+                font-weight: bold;
+                font-size: 11pt;
+                letter-spacing: 0.5px;
+                margin-bottom: 10px;
+            }
+            .dtr-name-line {
+                text-align: center;
+                font-weight: bold;
+                font-size: 11pt;
+                border-bottom: 1px solid #000;
+                min-height: 18px;
+                margin: 0 12px 10px 12px;
+                text-transform: uppercase;
+            }
+            .dtr-meta-row {
+                display: flex;
+                align-items: flex-end;
+                margin-bottom: 5px;
+                font-size: 9pt;
+            }
+            .dtr-meta-row .dtr-underline {
+                flex: 1;
+                border-bottom: 1px solid #000;
+                margin-left: 6px;
+                text-align: center;
+                font-weight: bold;
+                min-height: 14px;
+            }
+            .dtr-subhead {
+                text-align: center;
+                font-weight: bold;
+                font-size: 9pt;
+                margin: 6px 0 4px 0;
+            }
+            .dtr-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 6px;
+                font-size: 8.5pt;
+            }
+            .dtr-table th,
+            .dtr-table td {
+                border: 1px solid #000;
+                padding: 1.5px 2px;
+                text-align: center;
+                height: 15px;
+            }
+            .dtr-table th {
+                font-weight: bold;
+            }
+            .dtr-day-cell {
+                font-weight: bold;
+                width: 6%;
+            }
+            .dtr-weekend {
+                text-align: left !important;
+                padding-left: 4px !important;
+                letter-spacing: 0.5px;
+                font-size: 8pt;
+            }
+            .dtr-total-row td {
+                font-weight: bold;
+            }
+            .dtr-cert {
+                font-size: 8.5pt;
+                text-indent: 18px;
+                margin: 10px 0 22px 0;
+                line-height: 1.25;
+                text-align: justify;
+            }
+            .dtr-sig-line {
+                border-bottom: 1px solid #000;
+                margin: 0 6px 14px 6px;
+                min-height: 16px;
+            }
+            .dtr-verified {
+                font-size: 8.5pt;
+                margin-bottom: 22px;
+            }
         }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-700">
 
     <!-- App Shell Container (Mobile-First Centered) -->
-    <div class="max-w-md mx-auto min-h-screen bg-white shadow-xl flex flex-col relative pb-safe">
+    <div id="appShell" class="max-w-md mx-auto min-h-screen bg-white shadow-xl flex flex-col relative pb-safe">
 
-        <!-- Header -->
-        <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-100 px-5 py-3.5 flex items-center justify-between">
+        <!-- Sticky Top Header -->
+        <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-100 px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
-                    <!-- Fingerprint Icon SVG -->
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-base font-bold tracking-tight text-slate-900 leading-none">BioLog</h1>
-                    <p class="text-[11px] font-medium text-slate-400 mt-0.5">Attendance Recorder</p>
+                    <h1 class="text-sm font-extrabold tracking-tight text-slate-900 leading-tight">BioLog</h1>
+                    <p id="headerStatus" class="text-[11px] font-medium text-emerald-600 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Offline Ready
+                    </p>
                 </div>
             </div>
-            <!-- Offline Ready Badge -->
-            <div id="statusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Offline Ready</span>
+            <div class="text-right">
+                <div id="liveTime" class="text-sm font-bold tabular-nums text-slate-800">--:--:--</div>
+                <div id="liveDate" class="text-[10px] font-semibold text-slate-400">---</div>
             </div>
         </header>
 
         <!-- Main Content Area -->
-        <main class="flex-1 px-4 pt-4">
+        <main class="flex-1 p-4 space-y-4">
 
-            <!-- ================= TAB 1: CLOCK (HOME) ================= -->
-            <section id="tab-clock" class="space-y-5">
-                <!-- Live Clock Card -->
-                <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 text-white rounded-3xl p-6 text-center shadow-lg shadow-slate-900/15 relative overflow-hidden">
-                    <div class="absolute -top-10 -right-10 w-32 h-32 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none"></div>
-                    <p id="liveDate" class="text-xs font-medium uppercase tracking-widest text-indigo-200 mb-1">Loading date...</p>
-                    <div id="liveTime" class="text-4xl sm:text-5xl font-extrabold tracking-tight tabular-nums">00:00:00</div>
-                    <p id="livePeriod" class="text-xs font-semibold text-slate-300 mt-1">--</p>
-                </div>
-
-                <!-- User Selector Card -->
-                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4">
-                    <div class="flex items-center justify-between mb-2">
-                        <label for="userSelect" class="text-xs font-bold uppercase tracking-wider text-slate-500">Select User</label>
-                        <button onclick="switchTab('users')" class="text-xs font-semibold text-indigo-600 hover:underline">+ Enroll New</button>
-                    </div>
-                    <select id="userSelect" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            <!-- ================= TAB 1: CLOCK IN / OUT ================= -->
+            <section id="tab-clock" class="space-y-4">
+                <!-- User Selection Card -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2">
+                    <label for="userSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Select User</label>
+                    <select id="userSelect" onchange="updateSelectedUserStatus()" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         <option value="">-- Choose enrolled user --</option>
                     </select>
-                    <p id="selectedUserStatus" class="text-xs text-slate-500 mt-2 hidden"></p>
+                    <p id="selectedUserStatus" class="text-xs text-slate-500 font-medium">No user selected.</p>
                 </div>
 
-                <!-- Main Action Buttons -->
-                <div class="grid grid-cols-2 gap-3.5">
-                    <button onclick="handleClockAction('IN')" class="group relative flex flex-col items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl py-5 px-3 shadow-md shadow-emerald-600/25 transition">
-                        <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
-                            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <!-- Biometric Scanner Action Area -->
+                <div class="bg-gradient-to-b from-indigo-50/80 to-white border border-indigo-100 rounded-3xl p-6 text-center space-y-5 shadow-sm">
+                    <div class="relative mx-auto w-24 h-24 flex items-center justify-center">
+                        <div class="absolute inset-0 rounded-full bg-indigo-400/25 fingerprint-ring"></div>
+                        <div class="relative w-20 h-20 rounded-full bg-white border-2 border-indigo-200 shadow-md flex items-center justify-center text-indigo-600">
+                            <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
                             </svg>
                         </div>
-                        <span class="text-sm font-extrabold tracking-wide">TIME IN</span>
-                        <span class="text-[11px] text-emerald-100 font-medium">Fingerprint / PIN</span>
-                    </button>
-
-                    <button onclick="handleClockAction('OUT')" class="group relative flex flex-col items-center justify-center gap-2 bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white rounded-2xl py-5 px-3 shadow-md shadow-rose-600/25 transition">
-                        <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
-                            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                            </svg>
-                        </div>
-                        <span class="text-sm font-extrabold tracking-wide">TIME OUT</span>
-                        <span class="text-[11px] text-rose-100 font-medium">Fingerprint / PIN</span>
-                    </button>
-                </div>
-
-                <!-- Today's Recent Activity -->
-                <div>
-                    <div class="flex items-center justify-between mb-2.5 px-1">
-                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Today's Recent Logs</h2>
-                        <button onclick="switchTab('records')" class="text-xs font-semibold text-indigo-600 hover:underline">View All</button>
                     </div>
-                    <div id="todayLogsContainer" class="space-y-2">
-                        <!-- Dynamically populated -->
+
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Ready to Record</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Tap Time In or Time Out to verify identity</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="initiateAttendance('IN')" class="flex flex-col items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-4 px-3 rounded-2xl shadow-md shadow-emerald-600/20 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
+                            <span class="text-sm">TIME IN</span>
+                        </button>
+                        <button onclick="initiateAttendance('OUT')" class="flex flex-col items-center justify-center gap-1 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold py-4 px-3 rounded-2xl shadow-md shadow-rose-600/20 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                            <span class="text-sm">TIME OUT</span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- Privacy Disclaimer -->
-                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 flex gap-2.5 items-start">
-                    <svg class="w-4 h-4 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <p class="text-[11px] leading-relaxed text-slate-500">
-                        <strong class="text-slate-700">For record purposes only.</strong> All biometric credentials stay securely on your device; no fingerprint data is stored in this app or sent to any server.
-                    </p>
+                <!-- Today's Quick Summary -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Today's Recent Logs</h3>
+                        <button onclick="switchTab('records')" class="text-xs font-bold text-indigo-600 hover:underline">View All</button>
+                    </div>
+                    <div id="recentLogsList" class="space-y-2"></div>
                 </div>
             </section>
 
-            <!-- ================= TAB 2: RECORDS ================= -->
-            <section id="tab-records" class="space-y-4 hidden">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-lg font-extrabold text-slate-900">Attendance Records</h2>
-                    <span id="recordsCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 logs</span>
-                </div>
-
+            <!-- ================= TAB 2: RECORDS & DTR ================= -->
+            <section id="tab-records" class="hidden space-y-4">
                 <!-- Filter & Search Controls -->
                 <div class="space-y-2.5">
-                    <input id="searchRecords" type="text" placeholder="Search by name or ID..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input id="searchRecords" type="text" oninput="renderRecords()" placeholder="Search by name or ID..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <div class="flex gap-2">
                         <button onclick="setRecordFilter('today')" id="filterToday" class="flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition">Today</button>
                         <button onclick="setRecordFilter('all')" id="filterAll" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">All Records</button>
                     </div>
                 </div>
 
-                <!-- Records List -->
-                <div id="recordsListContainer" class="space-y-2.5 pb-4">
-                    <!-- Dynamically populated -->
+                <!-- CS Form 48 (DTR) Print Generator Card -->
+                <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Civil Service Form 48 (DTR)</h3>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">2-Up Print</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Employee</label>
+                            <select id="dtrUserSelect" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-600 mb-0.5">Month</label>
+                            <input id="dtrMonthInput" type="month" class="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                    <button onclick="printCSForm48()" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs py-2.5 rounded-xl shadow-sm transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <span>Generate &amp; Print Side-by-Side DTR</span>
+                    </button>
                 </div>
+
+                <!-- Records List -->
+                <div id="recordsList" class="space-y-2"></div>
             </section>
 
             <!-- ================= TAB 3: USERS & DATA ================= -->
-            <section id="tab-users" class="space-y-5 hidden">
+            <section id="tab-users" class="hidden space-y-4">
                 <!-- Enroll New User Form -->
-                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                    <h2 class="text-sm font-extrabold text-slate-900">Enroll New User</h2>
-                    <div class="space-y-2.5">
-                        <div>
-                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Full Name *</label>
-                            <input id="enrollName" type="text" placeholder="e.g. Juan Dela Cruz" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <div>
-                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">ID Number *</label>
-                                <input id="enrollId" type="text" placeholder="e.g. EMP-001" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fallback PIN</label>
-                                <input id="enrollPin" type="password" inputmode="numeric" maxlength="4" placeholder="4 digits" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Role / Dept (Optional)</label>
-                            <input id="enrollRole" type="text" placeholder="e.g. Staff / Operations" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        </div>
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Enroll New User</h3>
+                    <input id="newUserName" type="text" placeholder="Full Name (e.g. Juan Dela Cruz)" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="newUserId" type="text" placeholder="ID (e.g. EMP-001)" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <input id="newUserPin" type="password" inputmode="numeric" maxlength="4" placeholder="4-Digit PIN" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
-                    <div class="flex flex-col gap-2 pt-1">
-                        <button onclick="enrollUser(true)" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-sm py-3 rounded-xl shadow-sm transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
-                            </svg>
-                            <span>Register Fingerprint (Biometric)</span>
+                    <div class="space-y-2">
+                        <button onclick="enrollUser(true)" class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs py-3 rounded-xl shadow-sm transition">
+                            Enroll with Device Biometric (Fingerprint / Face ID)
                         </button>
-                        <button onclick="enrollUser(false)" class="w-full bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs py-2.5 rounded-xl transition">
+                        <button onclick="enrollUser(false)" class="w-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs py-2.5 rounded-xl transition">
                             Enroll Without Biometric (PIN / Manual Only)
                         </button>
                     </div>
-                    <p id="webauthnHint" class="text-[11px] text-slate-500 text-center"></p>
                 </div>
 
-                <!-- Registered Users List -->
-                <div>
-                    <div class="flex items-center justify-between mb-2 px-1">
-                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Registered Users</h2>
-                        <span id="usersCountBadge" class="text-xs font-semibold text-slate-500">0 users</span>
-                    </div>
-                    <div id="usersListContainer" class="space-y-2">
-                        <!-- Dynamically populated -->
-                    </div>
+                <!-- Enrolled Users List -->
+                <div class="space-y-2">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 px-1">Enrolled Users</h3>
+                    <div id="usersList" class="space-y-2"></div>
                 </div>
 
-                <!-- Backup & Restore (JSON & CSV) -->
-                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                    <h2 class="text-sm font-extrabold text-slate-900">Backup & Data Management</h2>
-                    <p class="text-xs text-slate-500">Save your offline records as a JSON backup file so you never lose your data or can move it to another device.</p>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button onclick="exportBackupJSON()" class="flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-3 px-3 rounded-xl transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                            <span>Export JSON</span>
-                        </button>
-                        <label class="flex items-center justify-center gap-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-xs py-3 px-3 rounded-xl cursor-pointer transition">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                            <span>Import JSON</span>
-                            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" onchange="importBackupJSON(event)">
-                        </label>
-                    </div>
-                    <button onclick="exportCSV()" class="w-full flex items-center justify-center gap-1.5 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-bold text-xs py-2.5 rounded-xl transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <span>Export Logs to CSV (Excel)</span>
+                <!-- Backup & Export Controls -->
+                <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2.5">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Offline Backup &amp; Export</h3>
+                    <button onclick="exportJSON()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2.5 rounded-xl transition">
+                        Download JSON Backup
                     </button>
-                    <button onclick="openClearConfirmModal()" class="w-full bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-bold text-xs py-2.5 rounded-xl transition">
-                        Clear All Data
+                    <label class="block w-full text-center bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs py-2.5 rounded-xl cursor-pointer transition">
+                        Restore / Merge JSON Backup
+                        <input type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)">
+                    </label>
+                    <button onclick="exportCSV()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 rounded-xl transition">
+                        Export Logs to CSV (Excel)
+                    </button>
+                    <button onclick="openClearModal()" class="w-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs py-2.5 rounded-xl transition">
+                        Clear All Local Data
                     </button>
                 </div>
             </section>
         </main>
 
         <!-- Bottom Navigation Bar -->
-        <nav class="fixed bottom-0 left-0 right-0 z-30 flex justify-center pointer-events-none">
-            <div class="w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-6 py-2 flex items-center justify-around pointer-events-auto bottom-nav-safe">
-                <button onclick="switchTab('clock')" id="nav-clock" class="flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-indigo-600 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    <span class="text-[11px] font-bold">Clock</span>
-                </button>
-                <button onclick="switchTab('records')" id="nav-records" class="flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-slate-400 hover:text-slate-600 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
-                    </svg>
-                    <span class="text-[11px] font-bold">Records</span>
-                </button>
-                <button onclick="switchTab('users')" id="nav-users" class="flex flex-col items-center gap-1 py-1 px-4 rounded-xl text-slate-400 hover:text-slate-600 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
-                    </svg>
-                    <span class="text-[11px] font-bold">Users & Data</span>
-                </button>
-            </div>
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-3 bottom-nav-safe z-30">
+            <button onclick="switchTab('clock')" id="nav-clock" class="flex flex-col items-center justify-center py-2.5 text-indigo-600 font-bold text-[11px] gap-1 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Clock</span>
+            </button>
+            <button onclick="switchTab('records')" id="nav-records" class="flex flex-col items-center justify-center py-2.5 text-slate-400 font-semibold text-[11px] gap-1 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                <span>Records</span>
+            </button>
+            <button onclick="switchTab('users')" id="nav-users" class="flex flex-col items-center justify-center py-2.5 text-slate-400 font-semibold text-[11px] gap-1 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <span>Users &amp; Data</span>
+            </button>
         </nav>
     </div>
 
-    <!-- Biometric Scanning Overlay Modal -->
-    <div id="scanModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl p-6 max-w-xs w-full text-center shadow-2xl space-y-4">
-            <div class="w-20 h-20 mx-auto rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 animate-scan-pulse">
-                <svg class="w-11 h-11" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
-                </svg>
-            </div>
-            <div>
-                <h3 id="scanModalTitle" class="text-base font-extrabold text-slate-900">Scanning Fingerprint...</h3>
-                <p id="scanModalText" class="text-xs text-slate-500 mt-1">Use your device sensor to verify your identity.</p>
-            </div>
-            <button onclick="closeScanModal()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200 transition">Cancel</button>
-        </div>
-    </div>
-
-    <!-- Fallback PIN Modal -->
-    <div id="pinModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl space-y-4">
+    <!-- PIN Verification Modal -->
+    <div id="pinModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-5 w-full max-w-xs shadow-2xl space-y-4">
             <div class="text-center">
-                <h3 id="pinModalTitle" class="text-base font-extrabold text-slate-900">Enter Verification PIN</h3>
-                <p id="pinModalSubtitle" class="text-xs text-slate-500 mt-1">Enter your 4-digit fallback PIN to record attendance.</p>
+                <h3 class="text-base font-extrabold text-slate-900">Enter 4-Digit PIN</h3>
+                <p id="pinModalSubtitle" class="text-xs text-slate-500 mt-1">Verify your identity</p>
             </div>
-            <input id="pinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full text-center text-2xl tracking-[0.6em] font-extrabold bg-slate-50 border border-slate-200 rounded-2xl py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <div class="grid grid-cols-2 gap-2.5">
-                <button onclick="closePinModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Cancel</button>
-                <button onclick="submitPinVerification()" class="py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition">Verify & Log</button>
+            <input id="pinVerifyInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full text-center text-2xl tracking-[0.5em] font-bold bg-slate-50 border border-slate-200 rounded-2xl py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closePinModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+                <button onclick="confirmPinAttendance()" class="py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs">Verify</button>
             </div>
         </div>
     </div>
 
-    <!-- Confirm Clear All Data Modal -->
-    <div id="clearModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl space-y-4 text-center">
-            <div class="w-12 h-12 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-            </div>
-            <div>
-                <h3 class="text-base font-extrabold text-slate-900">Clear All Data?</h3>
-                <p class="text-xs text-slate-500 mt-1">This will permanently delete all enrolled users and attendance logs from this device. Export a JSON backup first!</p>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-                <button onclick="closeClearConfirmModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition">Cancel</button>
-                <button onclick="confirmClearAllData()" class="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition">Yes, Delete All</button>
+    <!-- Clear Data Confirmation Modal -->
+    <div id="clearModal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-5 w-full max-w-xs shadow-2xl space-y-4 text-center">
+            <h3 class="text-base font-extrabold text-rose-700">Clear All Data?</h3>
+            <p class="text-xs text-slate-500">This will permanently remove all enrolled users and attendance logs from this device.</p>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeClearModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">Cancel</button>
+                <button onclick="clearAllData()" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">Delete All</button>
             </div>
         </div>
     </div>
@@ -316,171 +357,89 @@
     <!-- Toast Notification -->
     <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-white bg-slate-900 opacity-0 pointer-events-none transition-all duration-300 max-w-[90vw] text-center"></div>
 
+    <!-- Hidden Print-Only Container for Side-by-Side CS Form 48 -->
+    <div id="dtrPrintContainer"></div>
+
     <script>
         /* =========================================================
-           STATE & LOCALSTORAGE KEYS
+           STATE & STORAGE (OFFLINE-FIRST LOCALSTORAGE)
         ========================================================= */
-        const USERS_KEY = 'biolog_users_v1';
-        const LOGS_KEY = 'biolog_logs_v1';
+        const STORAGE_USERS_KEY = 'biolog_users_v1';
+        const STORAGE_LOGS_KEY = 'biolog_logs_v1';
 
-        let users = [];
-        let logs = [];
-        let recordFilter = 'today'; // 'today' | 'all'
-        let pendingAction = null;   // { userId, action: 'IN' | 'OUT' }
-        let webauthnSupported = false;
-
-        /* =========================================================
-           INITIALIZATION
-        ========================================================= */
-        window.addEventListener('DOMContentLoaded', async () => {
-            loadData();
-            startLiveClock();
-            checkWebAuthnSupport();
-            renderAll();
-
-            // Search input listener
-            document.getElementById('searchRecords').addEventListener('input', renderRecords);
-            // User select change listener
-            document.getElementById('userSelect').addEventListener('change', updateSelectedUserStatus);
-            // Network status listener for badge
-            window.addEventListener('online', updateNetworkBadge);
-            window.addEventListener('offline', updateNetworkBadge);
-            updateNetworkBadge();
-        });
-
-        function loadData() {
-            try {
-                users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
-                logs = JSON.parse(localStorage.getItem(LOGS_KEY) || '[]');
-            } catch (e) {
-                users = [];
-                logs = [];
-                showToast('Could not read saved storage.', 'error');
-            }
-        }
+        let users = JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || '[]');
+        let logs = JSON.parse(localStorage.getItem(STORAGE_LOGS_KEY) || '[]');
+        let currentFilter = 'today';
+        let pendingAction = null;
+        let pendingUser = null;
+        let toastTimer = null;
 
         function saveData() {
-            localStorage.setItem(USERS_KEY, JSON.stringify(users));
-            localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
+            localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+            localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(logs));
         }
 
-        async function checkWebAuthnSupport() {
-            const hint = document.getElementById('webauthnHint');
-            if (window.PublicKeyCredential && navigator.credentials) {
-                try {
-                    const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-                    webauthnSupported = available;
-                    hint.textContent = available
-                        ? '✓ Device biometric sensor detected (Touch ID / Face ID / Fingerprint).'
-                        : 'No platform biometric sensor detected. Use PIN / Manual mode.';
-                } catch (e) {
-                    webauthnSupported = false;
-                    hint.textContent = 'Biometrics unavailable in this browser context. Fallback PIN mode is ready.';
-                }
-            } else {
-                webauthnSupported = false;
-                hint.textContent = 'WebAuthn requires HTTPS (like GitHub Pages). Fallback PIN mode is ready.';
-            }
-        }
-
-        function updateNetworkBadge() {
-            const badge = document.getElementById('statusBadge');
-            if (!badge) return;
-            if (navigator.onLine) {
-                badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>Offline Ready</span>';
-            } else {
-                badge.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold';
-                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>Offline Mode</span>';
-            }
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-white transition-all duration-300 max-w-[90vw] text-center ' +
+                (type === 'success' ? 'bg-emerald-600 opacity-100' : type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
         }
 
         /* =========================================================
-           LIVE CLOCK
+           LIVE CLOCK & NAVIGATION
         ========================================================= */
-        function startLiveClock() {
-            const update = () => {
-                const now = new Date();
-                const dateOpts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-                document.getElementById('liveDate').textContent = now.toLocaleDateString(undefined, dateOpts);
-
-                let hours = now.getHours();
-                const period = hours >= 12 ? 'PM' : 'AM';
-                hours = hours % 12 || 12;
-                const mins = String(now.getMinutes()).padStart(2, '0');
-                const secs = String(now.getSeconds()).padStart(2, '0');
-
-                document.getElementById('liveTime').textContent = `${String(hours).padStart(2, '0')}:${mins}:${secs}`;
-                document.getElementById('livePeriod').textContent = period;
-            };
-            update();
-            setInterval(update, 1000);
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('liveTime').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('liveDate').textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
         }
 
-        /* =========================================================
-           NAVIGATION
-        ========================================================= */
         function switchTab(tabName) {
             ['clock', 'records', 'users'].forEach(t => {
                 document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
-                const navBtn = document.getElementById(`nav-${t}`);
+                const nav = document.getElementById(`nav-${t}`);
                 if (t === tabName) {
-                    navBtn.classList.remove('text-slate-400');
-                    navBtn.classList.add('text-indigo-600');
+                    nav.classList.add('text-indigo-600', 'font-bold');
+                    nav.classList.remove('text-slate-400', 'font-semibold');
                 } else {
-                    navBtn.classList.add('text-slate-400');
-                    navBtn.classList.remove('text-indigo-600');
+                    nav.classList.remove('text-indigo-600', 'font-bold');
+                    nav.classList.add('text-slate-400', 'font-semibold');
                 }
             });
             if (tabName === 'records') renderRecords();
             if (tabName === 'users') renderUsersList();
-            if (tabName === 'clock') renderTodayLogs();
         }
 
         /* =========================================================
-           WEBAUTHN HELPERS (BASE64URL)
+           WEBAUTHN HELPERS
         ========================================================= */
         function bufferToBase64Url(buffer) {
             const bytes = new Uint8Array(buffer);
             let binary = '';
-            for (let i = 0; i < bytes.byteLength; i++) {
-                binary += String.fromCharCode(bytes[i]);
-            }
+            bytes.forEach(b => binary += String.fromCharCode(b));
             return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         }
 
         function base64UrlToBuffer(base64url) {
             const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
-            const pad = base64.length % 4 ? '='.repeat(4 - (base64.length % 4)) : '';
-            const binary = atob(base64 + pad);
+            const binary = atob(base64);
             const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) {
-                bytes[i] = binary.charCodeAt(i);
-            }
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
             return bytes.buffer;
         }
 
-        function randomChallenge() {
-            const arr = new Uint8Array(32);
-            crypto.getRandomValues(arr);
-            return arr;
-        }
-
-        /* =========================================================
-           USER ENROLLMENT
-        ========================================================= */
         async function enrollUser(useBiometric) {
-            const name = document.getElementById('enrollName').value.trim();
-            const id = document.getElementById('enrollId').value.trim();
-            const pin = document.getElementById('enrollPin').value.trim();
-            const role = document.getElementById('enrollRole').value.trim();
+            const name = document.getElementById('newUserName').value.trim();
+            const id = document.getElementById('newUserId').value.trim();
+            const pin = document.getElementById('newUserPin').value.trim();
 
             if (!name || !id) {
-                showToast('Please enter Full Name and ID Number.', 'error');
-                return;
-            }
-            if (pin && !/^\d{4}$/.test(pin)) {
-                showToast('Fallback PIN must be exactly 4 digits.', 'error');
+                showToast('Please enter Full Name and ID.', 'error');
                 return;
             }
             if (users.some(u => u.id.toLowerCase() === id.toLowerCase())) {
@@ -491,16 +450,18 @@
             let credentialId = null;
 
             if (useBiometric) {
-                if (!webauthnSupported) {
-                    showToast('Biometric not supported here. Try enrolling without biometric.', 'error');
+                if (!window.PublicKeyCredential) {
+                    showToast('Biometrics not supported here. Use PIN/Manual mode.', 'error');
                     return;
                 }
-                openScanModal('Registering Fingerprint...', `Touch your sensor to link biometrics for ${name}.`);
                 try {
+                    const challenge = new Uint8Array(32);
+                    crypto.getRandomValues(challenge);
                     const userIdBytes = new TextEncoder().encode(id);
+
                     const credential = await navigator.credentials.create({
                         publicKey: {
-                            challenge: randomChallenge(),
+                            challenge,
                             rp: { name: 'BioLog Attendance' },
                             user: {
                                 id: userIdBytes,
@@ -508,337 +469,274 @@
                                 displayName: name
                             },
                             pubKeyCredParams: [
-                                { type: 'public-key', alg: -7 },  // ES256
-                                { type: 'public-key', alg: -257 } // RS256
+                                { type: 'public-key', alg: -7 },
+                                { type: 'public-key', alg: -257 }
                             ],
                             authenticatorSelection: {
                                 authenticatorAttachment: 'platform',
-                                userVerification: 'required',
-                                residentKey: 'preferred'
+                                userVerification: 'required'
                             },
                             timeout: 60000
                         }
                     });
                     credentialId = bufferToBase64Url(credential.rawId);
-                    closeScanModal();
                 } catch (err) {
-                    closeScanModal();
-                    let reason = 'Biometric registration failed.';
-                    if (err && err.name === 'NotAllowedError') {
-                        reason = 'Biometric prompt was cancelled or timed out.';
-                    } else if (err && err.name === 'SecurityError') {
-                        reason = 'Biometrics require HTTPS (e.g., GitHub Pages) and cannot run inside a preview iframe.';
-                    } else if (err && err.name === 'NotSupportedError') {
-                        reason = 'Your device/browser does not support this biometric authenticator.';
-                    } else if (err && err.message) {
-                        reason = err.message;
-                    }
-                    showToast(`${reason} Use "Enroll Without Biometric" if testing locally.`, 'error');
+                    showToast(`Biometric failed: ${err.name || 'Unavailable'} (${err.message || 'Use HTTPS / GitHub Pages'})`, 'error');
                     return;
                 }
             }
 
-            const newUser = {
+            users.push({
                 id,
                 name,
-                role: role || 'Member',
                 pin: pin || '',
                 credentialId,
                 createdAt: new Date().toISOString()
-            };
-
-            users.push(newUser);
+            });
             saveData();
 
-            // Clear form
-            document.getElementById('enrollName').value = '';
-            document.getElementById('enrollId').value = '';
-            document.getElementById('enrollPin').value = '';
-            document.getElementById('enrollRole').value = '';
+            document.getElementById('newUserName').value = '';
+            document.getElementById('newUserId').value = '';
+            document.getElementById('newUserPin').value = '';
 
-            renderAll();
-            document.getElementById('userSelect').value = newUser.id;
-            updateSelectedUserStatus();
+            renderUserSelect();
+            renderUsersList();
             showToast(`${name} enrolled successfully!`, 'success');
         }
 
-        function deleteUser(userId) {
-            users = users.filter(u => u.id !== userId);
+        function deleteUser(id) {
+            users = users.filter(u => u.id !== id);
             saveData();
-            renderAll();
-            showToast('User removed.', 'success');
+            renderUserSelect();
+            renderUsersList();
+            showToast('User removed.', 'info');
         }
 
         /* =========================================================
-           TIME IN / TIME OUT AUTHENTICATION
+           ATTENDANCE LOGGING
         ========================================================= */
-        async function handleClockAction(action) {
-            if (users.length === 0) {
-                showToast('Please enroll a user first.', 'error');
-                switchTab('users');
-                return;
-            }
-
-            const selectedId = document.getElementById('userSelect').value;
-            if (!selectedId) {
+        async function initiateAttendance(action) {
+            const userId = document.getElementById('userSelect').value;
+            if (!userId) {
                 showToast('Please select a user first.', 'error');
                 return;
             }
-
-            const user = users.find(u => u.id === selectedId);
+            const user = users.find(u => u.id === userId);
             if (!user) return;
 
-            pendingAction = { userId: user.id, action };
-
-            // Try Biometric first if user has a credentialId and device supports it
-            if (user.credentialId && webauthnSupported) {
-                openScanModal(
-                    action === 'IN' ? 'TIME IN — Verify Fingerprint' : 'TIME OUT — Verify Fingerprint',
-                    `Authenticating ${user.name}...`
-                );
+            if (user.credentialId && window.PublicKeyCredential) {
                 try {
+                    const challenge = new Uint8Array(32);
+                    crypto.getRandomValues(challenge);
                     await navigator.credentials.get({
                         publicKey: {
-                            challenge: randomChallenge(),
+                            challenge,
                             allowCredentials: [{
-                                type: 'public-key',
-                                id: base64UrlToBuffer(user.credentialId)
+                                id: base64UrlToBuffer(user.credentialId),
+                                type: 'public-key'
                             }],
                             userVerification: 'required',
                             timeout: 60000
                         }
                     });
-                    closeScanModal();
-                    recordAttendance(user, action, 'Biometric');
-                    return;
+                    recordAttendanceLog(user, action, 'Biometric');
                 } catch (err) {
-                    closeScanModal();
-                    // Fall back to PIN modal if biometric fails or is cancelled
-                    openPinModal(user, action);
-                    return;
+                    if (user.pin) {
+                        openPinModal(user, action);
+                    } else {
+                        showToast(`Verification failed: ${err.name}`, 'error');
+                    }
                 }
-            }
-
-            // Otherwise use PIN / Manual fallback
-            if (user.pin) {
+            } else if (user.pin) {
                 openPinModal(user, action);
             } else {
-                // No biometric & no PIN set -> log directly as Manual
-                recordAttendance(user, action, 'Manual');
+                recordAttendanceLog(user, action, 'Manual');
             }
         }
 
         function openPinModal(user, action) {
-            document.getElementById('pinModalTitle').textContent = `TIME ${action} — ${user.name}`;
-            document.getElementById('pinModalSubtitle').textContent = user.pin
-                ? 'Enter your 4-digit fallback PIN to verify.'
-                : 'No PIN set for this user. Tap Verify to log manually.';
-            const input = document.getElementById('pinInput');
-            input.value = '';
-            input.classList.toggle('hidden', !user.pin);
-            const modal = document.getElementById('pinModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            if (user.pin) setTimeout(() => input.focus(), 100);
+            pendingUser = user;
+            pendingAction = action;
+            document.getElementById('pinModalSubtitle').textContent = `${user.name} • TIME ${action}`;
+            document.getElementById('pinVerifyInput').value = '';
+            document.getElementById('pinModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('pinVerifyInput').focus(), 100);
         }
 
         function closePinModal() {
-            const modal = document.getElementById('pinModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            document.getElementById('pinModal').classList.add('hidden');
+            pendingUser = null;
             pendingAction = null;
         }
 
-        function submitPinVerification() {
-            if (!pendingAction) return;
-            const user = users.find(u => u.id === pendingAction.userId);
-            if (!user) return closePinModal();
-
-            const enteredPin = document.getElementById('pinInput').value.trim();
-            if (user.pin && enteredPin !== user.pin) {
-                showToast('Incorrect PIN. Please try again.', 'error');
+        function confirmPinAttendance() {
+            const entered = document.getElementById('pinVerifyInput').value.trim();
+            if (!pendingUser || entered !== pendingUser.pin) {
+                showToast('Incorrect PIN.', 'error');
                 return;
             }
-
-            const action = pendingAction.action;
+            recordAttendanceLog(pendingUser, pendingAction, 'PIN');
             closePinModal();
-            recordAttendance(user, action, user.pin ? 'PIN' : 'Manual');
         }
 
-        function recordAttendance(user, action, method) {
-            const entry = {
-                id: 'LOG-' + Date.now(),
-                timestamp: new Date().toISOString(),
+        function recordAttendanceLog(user, action, method) {
+            logs.unshift({
+                logId: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                 userId: user.id,
-                name: user.name,
-                action, // 'IN' or 'OUT'
-                method  // 'Biometric' | 'PIN' | 'Manual'
-            };
-            logs.unshift(entry);
+                userName: user.name,
+                action,
+                method,
+                timestamp: new Date().toISOString()
+            });
             saveData();
-            renderTodayLogs();
+            renderRecentLogs();
             renderRecords();
-            updateSelectedUserStatus();
-
-            const msg = action === 'IN'
-                ? `TIME IN recorded for ${user.name} (${method})`
-                : `TIME OUT recorded for ${user.name} (${method})`;
-            showToast(msg, 'success');
+            showToast(`${user.name} — TIME ${action} recorded (${method})`, 'success');
         }
 
         /* =========================================================
-           RENDER FUNCTIONS
+           UI RENDERING
         ========================================================= */
-        function renderAll() {
-            renderUserSelect();
-            renderTodayLogs();
-            renderRecords();
-            renderUsersList();
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function renderUserSelect() {
             const select = document.getElementById('userSelect');
+            const dtrSelect = document.getElementById('dtrUserSelect');
             const current = select.value;
+            const currentDtr = dtrSelect ? dtrSelect.value : '';
             select.innerHTML = '<option value="">-- Choose enrolled user --</option>';
+            if (dtrSelect) dtrSelect.innerHTML = '';
+
             users.forEach(u => {
                 const opt = document.createElement('option');
                 opt.value = u.id;
                 opt.textContent = `${u.name} (${u.id})${u.credentialId ? ' • Biometric' : ''}`;
                 select.appendChild(opt);
+
+                if (dtrSelect) {
+                    const dtrOpt = document.createElement('option');
+                    dtrOpt.value = u.id;
+                    dtrOpt.textContent = `${u.name}`;
+                    dtrSelect.appendChild(dtrOpt);
+                }
             });
+
             if (current && users.some(u => u.id === current)) {
                 select.value = current;
             } else if (users.length === 1) {
                 select.value = users[0].id;
             }
+            if (dtrSelect && currentDtr && users.some(u => u.id === currentDtr)) {
+                dtrSelect.value = currentDtr;
+            }
+            const dtrMonth = document.getElementById('dtrMonthInput');
+            if (dtrMonth && !dtrMonth.value) {
+                const now = new Date();
+                dtrMonth.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            }
             updateSelectedUserStatus();
         }
 
         function updateSelectedUserStatus() {
-            const selectedId = document.getElementById('userSelect').value;
-            const statusEl = document.getElementById('selectedUserStatus');
-            if (!selectedId) {
-                statusEl.classList.add('hidden');
+            const id = document.getElementById('userSelect').value;
+            const el = document.getElementById('selectedUserStatus');
+            const user = users.find(u => u.id === id);
+            if (!user) {
+                el.textContent = users.length === 0 ? 'Enroll a user in the Users & Data tab to begin.' : 'No user selected.';
                 return;
             }
-            const lastLog = logs.find(l => l.userId === selectedId);
-            statusEl.classList.remove('hidden');
-            if (lastLog) {
-                const dt = new Date(lastLog.timestamp);
-                statusEl.textContent = `Last recorded: TIME ${lastLog.action} on ${dt.toLocaleDateString()} at ${dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (${lastLog.method})`;
-            } else {
-                statusEl.textContent = 'No attendance records yet for this user.';
-            }
-        }
-
-        function isToday(isoString) {
-            const d = new Date(isoString);
-            const now = new Date();
-            return d.getFullYear() === now.getFullYear() &&
-                   d.getMonth() === now.getMonth() &&
-                   d.getDate() === now.getDate();
-        }
-
-        function renderLogCard(log) {
-            const dt = new Date(log.timestamp);
-            const dateStr = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-            const timeStr = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const isIn = log.action === 'IN';
-            const badgeClass = isIn
-                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                : 'bg-rose-100 text-rose-800 border-rose-200';
-            const methodClass = log.method === 'Biometric'
-                ? 'text-indigo-600 bg-indigo-50'
-                : 'text-slate-600 bg-slate-100';
-
-            return `
-                <div class="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex items-center justify-between shadow-sm">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(log.name)}</p>
-                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${methodClass}">${log.method}</span>
-                        </div>
-                        <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(log.userId)} • ${dateStr} • <strong class="text-slate-700">${timeStr}</strong></p>
-                    </div>
-                    <span class="shrink-0 text-xs font-extrabold px-2.5 py-1 rounded-xl border ${badgeClass}">
-                        ${log.action}
-                    </span>
-                </div>
-            `;
-        }
-
-        function renderTodayLogs() {
-            const container = document.getElementById('todayLogsContainer');
-            const todayLogs = logs.filter(l => isToday(l.timestamp)).slice(0, 6);
-            if (todayLogs.length === 0) {
-                container.innerHTML = `<div class="text-center py-6 bg-slate-50 border border-dashed border-slate-200 rounded-2xl text-xs text-slate-400">No logs recorded today yet.</div>`;
-                return;
-            }
-            container.innerHTML = todayLogs.map(renderLogCard).join('');
-        }
-
-        function setRecordFilter(filter) {
-            recordFilter = filter;
-            const btnToday = document.getElementById('filterToday');
-            const btnAll = document.getElementById('filterAll');
-            if (filter === 'today') {
-                btnToday.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition';
-                btnAll.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
-            } else {
-                btnAll.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition';
-                btnToday.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
-            }
-            renderRecords();
-        }
-
-        function renderRecords() {
-            const container = document.getElementById('recordsListContainer');
-            const q = (document.getElementById('searchRecords').value || '').toLowerCase().trim();
-            const filtered = logs.filter(l => {
-                if (recordFilter === 'today' && !isToday(l.timestamp)) return false;
-                if (q && !l.name.toLowerCase().includes(q) && !l.userId.toLowerCase().includes(q)) return false;
-                return true;
-            });
-
-            document.getElementById('recordsCountBadge').textContent = `${filtered.length} log${filtered.length === 1 ? '' : 's'}`;
-
-            if (filtered.length === 0) {
-                container.innerHTML = `<div class="text-center py-8 bg-slate-50 border border-dashed border-slate-200 rounded-2xl text-xs text-slate-400">No matching attendance records found.</div>`;
-                return;
-            }
-            container.innerHTML = filtered.map(renderLogCard).join('');
+            const mode = user.credentialId ? 'Biometric enabled' : (user.pin ? 'PIN protected' : 'Manual mode');
+            el.textContent = `ID: ${user.id} • ${mode}`;
         }
 
         function renderUsersList() {
-            const container = document.getElementById('usersListContainer');
-            document.getElementById('usersCountBadge').textContent = `${users.length} user${users.length === 1 ? '' : 's'}`;
+            const container = document.getElementById('usersList');
             if (users.length === 0) {
-                container.innerHTML = `<div class="text-center py-6 bg-slate-50 border border-dashed border-slate-200 rounded-2xl text-xs text-slate-400">No users enrolled yet.</div>`;
+                container.innerHTML = '<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No users enrolled yet.</div>';
                 return;
             }
             container.innerHTML = users.map(u => `
-                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between shadow-sm">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(u.name)}</p>
-                            ${u.credentialId
-                                ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700">Biometric</span>'
-                                : '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">PIN/Manual</span>'
-                            }
-                        </div>
-                        <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(u.id)} • ${escapeHtml(u.role)}</p>
+                <div class="flex items-center justify-between bg-white border border-slate-200 rounded-2xl px-3.5 py-3 shadow-sm">
+                    <div>
+                        <div class="text-sm font-bold text-slate-900">${escapeHtml(u.name)}</div>
+                        <div class="text-[11px] text-slate-500 font-medium">${escapeHtml(u.id)} • ${u.credentialId ? 'Biometric' : (u.pin ? 'PIN' : 'Manual')}</div>
                     </div>
-                    <button onclick="deleteUser('${escapeHtml(u.id)}')" class="p-2 rounded-xl text-rose-500 hover:bg-rose-50 transition" title="Delete User">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                    </button>
+                    <button onclick="deleteUser('${escapeHtml(u.id)}')" class="text-xs font-bold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition">Remove</button>
                 </div>
             `).join('');
         }
 
+        function isToday(iso) {
+            const d = new Date(iso);
+            const now = new Date();
+            return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+        }
+
+        function logCardHtml(l) {
+            const dt = new Date(l.timestamp);
+            const timeStr = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const dateStr = dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+            const badgeClass = l.action === 'IN' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+            return `
+                <div class="flex items-center justify-between bg-white border border-slate-200/80 rounded-2xl px-3.5 py-2.5 shadow-sm">
+                    <div>
+                        <div class="text-sm font-bold text-slate-900">${escapeHtml(l.userName)}</div>
+                        <div class="text-[11px] text-slate-500 font-medium">${dateStr} • ${escapeHtml(l.method)}</div>
+                    </div>
+                    <div class="text-right">
+                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeClass}">TIME ${escapeHtml(l.action)}</span>
+                        <div class="text-xs font-bold text-slate-800 mt-0.5 tabular-nums">${timeStr}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderRecentLogs() {
+            const todayLogs = logs.filter(l => isToday(l.timestamp)).slice(0, 5);
+            const container = document.getElementById('recentLogsList');
+            if (todayLogs.length === 0) {
+                container.innerHTML = '<div class="text-center py-5 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No logs recorded today yet.</div>';
+                return;
+            }
+            container.innerHTML = todayLogs.map(logCardHtml).join('');
+        }
+
+        function setRecordFilter(filter) {
+            currentFilter = filter;
+            document.getElementById('filterToday').className = filter === 'today'
+                ? 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition'
+                : 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            document.getElementById('filterAll').className = filter === 'all'
+                ? 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition'
+                : 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            renderRecords();
+        }
+
+        function renderRecords() {
+            const q = document.getElementById('searchRecords').value.trim().toLowerCase();
+            let filtered = currentFilter === 'today' ? logs.filter(l => isToday(l.timestamp)) : logs;
+            if (q) {
+                filtered = filtered.filter(l => l.userName.toLowerCase().includes(q) || l.userId.toLowerCase().includes(q));
+            }
+            const container = document.getElementById('recordsList');
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No matching records found.</div>';
+                return;
+            }
+            container.innerHTML = filtered.map(logCardHtml).join('');
+        }
+
         /* =========================================================
-           BACKUP & RESTORE (JSON & CSV)
+           BACKUP, RESTORE & CSV EXPORT
         ========================================================= */
-        function exportBackupJSON() {
+        function exportJSON() {
             const payload = {
                 app: 'BioLog',
                 version: 1,
@@ -848,153 +746,266 @@
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
-            const dateStamp = new Date().toISOString().slice(0, 10);
             const a = document.createElement('a');
+            const datePart = new Date().toISOString().slice(0, 10);
             a.href = url;
-            a.download = `biolog-backup-${dateStamp}.json`;
-            document.body.appendChild(a);
+            a.download = `biolog-backup-${datePart}.json`;
             a.click();
-            a.remove();
             URL.revokeObjectURL(url);
             showToast('JSON backup downloaded!', 'success');
         }
 
-        function importBackupJSON(event) {
+        function importJSON(event) {
             const file = event.target.files[0];
             if (!file) return;
-
             const reader = new FileReader();
-            reader.onload = e => {
+            reader.onload = function(e) {
                 try {
                     const data = JSON.parse(e.target.result);
                     if (!Array.isArray(data.users) || !Array.isArray(data.logs)) {
-                        showToast('Invalid BioLog backup file format.', 'error');
-                        return;
+                        throw new Error('Invalid backup format.');
                     }
-                    // Merge users (avoid duplicate IDs)
                     const existingUserIds = new Set(users.map(u => u.id));
                     data.users.forEach(u => {
-                        if (u.id && u.name && !existingUserIds.has(u.id)) {
-                            users.push(u);
-                            existingUserIds.add(u.id);
-                        }
+                        if (!existingUserIds.has(u.id)) users.push(u);
                     });
-                    // Merge logs (avoid duplicate IDs)
-                    const existingLogIds = new Set(logs.map(l => l.id));
+                    const existingLogIds = new Set(logs.map(l => l.logId));
                     data.logs.forEach(l => {
-                        if (l.id && l.timestamp && !existingLogIds.has(l.id)) {
-                            logs.push(l);
-                            existingLogIds.add(l.id);
-                        }
+                        if (!existingLogIds.has(l.logId)) logs.push(l);
                     });
-                    // Sort logs newest first
                     logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                     saveData();
-                    renderAll();
-                    showToast('Backup imported and merged successfully!', 'success');
+                    renderUserSelect();
+                    renderUsersList();
+                    renderRecentLogs();
+                    renderRecords();
+                    showToast('Backup restored and merged!', 'success');
                 } catch (err) {
-                    showToast('Failed to parse JSON backup file.', 'error');
-                } finally {
-                    event.target.value = '';
+                    showToast('Invalid JSON backup file.', 'error');
                 }
             };
             reader.readAsText(file);
+            event.target.value = '';
         }
 
         function exportCSV() {
             if (logs.length === 0) {
-                showToast('No attendance logs to export.', 'error');
+                showToast('No logs to export.', 'error');
                 return;
             }
-            const headers = ['Log ID', 'Date', 'Time', 'User ID', 'Name', 'Action', 'Method'];
-            const rows = logs.map(l => {
+            const header = ['Date', 'Time', 'User ID', 'Name', 'Action', 'Method'];
+            const rows = [header.join(',')];
+            logs.forEach(l => {
                 const dt = new Date(l.timestamp);
-                return [
-                    l.id,
-                    dt.toLocaleDateString(),
-                    dt.toLocaleTimeString(),
-                    l.userId,
-                    `"${(l.name || '').replace(/"/g, '""')}"`,
-                    l.action,
-                    l.method
-                ].join(',');
+                const dateStr = dt.toLocaleDateString();
+                const timeStr = dt.toLocaleTimeString();
+                rows.push([
+                    `"${dateStr}"`,
+                    `"${timeStr}"`,
+                    `"${String(l.userId).replace(/"/g, '""')}"`,
+                    `"${String(l.userName).replace(/"/g, '""')}"`,
+                    `"${l.action}"`,
+                    `"${l.method}"`
+                ].join(','));
             });
-            const csv = [headers.join(','), ...rows].join(String.fromCharCode(10));
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
-            const dateStamp = new Date().toISOString().slice(0, 10);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `biolog-records-${dateStamp}.csv`;
-            document.body.appendChild(a);
+            a.download = `biolog-records-${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
-            a.remove();
             URL.revokeObjectURL(url);
-            showToast('CSV file exported!', 'success');
+            showToast('CSV exported!', 'success');
         }
 
-        function openClearConfirmModal() {
-            const modal = document.getElementById('clearModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+        function openClearModal() {
+            document.getElementById('clearModal').classList.remove('hidden');
         }
-
-        function closeClearConfirmModal() {
-            const modal = document.getElementById('clearModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        function closeClearModal() {
+            document.getElementById('clearModal').classList.add('hidden');
         }
-
-        function confirmClearAllData() {
+        function clearAllData() {
             users = [];
             logs = [];
             saveData();
-            closeClearConfirmModal();
-            renderAll();
-            showToast('All local data cleared.', 'success');
+            closeClearModal();
+            renderUserSelect();
+            renderUsersList();
+            renderRecentLogs();
+            renderRecords();
+            showToast('All local data cleared.', 'info');
         }
 
         /* =========================================================
-           UI HELPERS (MODALS, TOAST, ESCAPE)
+           CS FORM 48 (DTR) SIDE-BY-SIDE GENERATOR & PRINT
         ========================================================= */
-        function openScanModal(title, text) {
-            document.getElementById('scanModalTitle').textContent = title;
-            document.getElementById('scanModalText').textContent = text;
-            const modal = document.getElementById('scanModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+        function formatDtrTime(dateObj) {
+            let h = dateObj.getHours();
+            const m = String(dateObj.getMinutes()).padStart(2, '0');
+            const period = h >= 12 ? 'pm' : 'am';
+            h = h % 12 || 12;
+            return `${h}:${m} ${period}`;
         }
 
-        function closeScanModal() {
-            const modal = document.getElementById('scanModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+        function buildSingleDtrHtml(user, year, monthIndex) {
+            const monthNames = [
+                'January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'
+            ];
+            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+            const monthLabel = `${monthNames[monthIndex]} 1-${daysInMonth}, ${year}`;
+
+            const monthLogs = logs
+                .filter(l => {
+                    if (l.userId !== user.id) return false;
+                    const dt = new Date(l.timestamp);
+                    return dt.getFullYear() === year && dt.getMonth() === monthIndex;
+                })
+                .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+            const byDay = {};
+            monthLogs.forEach(l => {
+                const dt = new Date(l.timestamp);
+                const day = dt.getDate();
+                if (!byDay[day]) byDay[day] = [];
+                byDay[day].push({ dt, action: l.action });
+            });
+
+            let rowsHtml = '';
+            for (let d = 1; d <= 31; d++) {
+                if (d > daysInMonth) {
+                    rowsHtml += `<tr><td class="dtr-day-cell">${d}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+                    continue;
+                }
+                const dayDate = new Date(year, monthIndex, d);
+                const dow = dayDate.getDay();
+                const dayEntries = byDay[d] || [];
+
+                if ((dow === 0 || dow === 6) && dayEntries.length === 0) {
+                    const label = dow === 0 ? 'SUNDAY' : 'SATURDAY';
+                    rowsHtml += `<tr>
+                        <td class="dtr-day-cell">${d}</td>
+                        <td colspan="4" class="dtr-weekend">${label}</td>
+                        <td></td><td></td>
+                    </tr>`;
+                    continue;
+                }
+
+                let amIn = '', amOut = '', pmIn = '', pmOut = '';
+                const amLogs = dayEntries.filter(e => e.dt.getHours() < 12 || (e.dt.getHours() === 12 && e.action === 'OUT' && !amOut));
+                const pmLogs = dayEntries.filter(e => !amLogs.includes(e));
+
+                amLogs.forEach(e => {
+                    const t = formatDtrTime(e.dt);
+                    if (e.action === 'IN' && !amIn) amIn = t;
+                    else if (e.action === 'OUT' && !amOut) amOut = t;
+                });
+                pmLogs.forEach(e => {
+                    const t = formatDtrTime(e.dt);
+                    if (e.action === 'IN' && !pmIn) pmIn = t;
+                    else if (e.action === 'OUT') pmOut = t;
+                });
+
+                rowsHtml += `<tr>
+                    <td class="dtr-day-cell">${d}</td>
+                    <td>${amIn}</td>
+                    <td>${amOut}</td>
+                    <td>${pmIn}</td>
+                    <td>${pmOut}</td>
+                    <td></td>
+                    <td></td>
+                </tr>`;
+            }
+
+            return `
+                <div class="dtr-half">
+                    <div class="dtr-title">CIVIL SERVICE FORM 48</div>
+                    <div class="dtr-name-line">${escapeHtml(user.name)}</div>
+                    <div class="dtr-meta-row">
+                        <span>For the month of</span>
+                        <span class="dtr-underline">${monthLabel}</span>
+                    </div>
+                    <div class="dtr-subhead">Office Hours for arrival &amp; departure</div>
+                    <div class="dtr-meta-row">
+                        <span>Regular Days:</span>
+                        <span class="dtr-underline"></span>
+                    </div>
+                    <div class="dtr-meta-row">
+                        <span>Saturdays:</span>
+                        <span class="dtr-underline"></span>
+                    </div>
+
+                    <table class="dtr-table">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" class="dtr-day-cell"></th>
+                                <th colspan="2">AM</th>
+                                <th colspan="2">PM</th>
+                                <th colspan="2">Undertime</th>
+                            </tr>
+                            <tr>
+                                <th>Arrival</th>
+                                <th>Departure</th>
+                                <th>Arrival</th>
+                                <th>Departure</th>
+                                <th>Hrs.</th>
+                                <th>Min.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr class="dtr-total-row">
+                                <td colspan="5">Total</td>
+                                <td></td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="dtr-cert">
+                        I certify to my honor that the above is true and correct report of the hours of work performed, record of which was made daily at the time of arrival and departure from office.
+                    </div>
+                    <div class="dtr-sig-line"></div>
+                    <div class="dtr-verified">VERIFIED as to the prescribed office hours:</div>
+                    <div class="dtr-sig-line"></div>
+                </div>
+            `;
         }
 
-        let toastTimer = null;
-        function showToast(message, type = 'info') {
-            const toast = document.getElementById('toast');
-            toast.textContent = message;
-            toast.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-white transition-all duration-300 max-w-[90vw] text-center opacity-100';
-            if (type === 'success') toast.classList.add('bg-emerald-600');
-            else if (type === 'error') toast.classList.add('bg-rose-600');
-            else toast.classList.add('bg-slate-900');
+        function printCSForm48() {
+            const userId = document.getElementById('dtrUserSelect').value;
+            const monthVal = document.getElementById('dtrMonthInput').value;
 
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.remove('opacity-100');
-                toast.classList.add('opacity-0', 'pointer-events-none');
-            }, 3000);
+            if (!userId) {
+                showToast('Please enroll/select a user first.', 'error');
+                return;
+            }
+            if (!monthVal) {
+                showToast('Please select a month.', 'error');
+                return;
+            }
+            const user = users.find(u => u.id === userId);
+            if (!user) return;
+
+            const [yearStr, monthStr] = monthVal.split('-');
+            const year = parseInt(yearStr, 10);
+            const monthIndex = parseInt(monthStr, 10) - 1;
+
+            const singleForm = buildSingleDtrHtml(user, year, monthIndex);
+            const printContainer = document.getElementById('dtrPrintContainer');
+            printContainer.innerHTML = singleForm + singleForm;
+
+            window.print();
         }
 
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
+        /* =========================================================
+           INITIALIZE APP
+        ========================================================= */
+        updateClock();
+        setInterval(updateClock, 1000);
+        renderUserSelect();
+        renderRecentLogs();
+        renderUsersList();
     </script>
 </body>
 </html>
