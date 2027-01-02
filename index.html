@@ -3,6 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="BioLog">
     <title>BioLog - Offline Biometric Attendance</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -172,6 +177,7 @@
             <div class="text-right">
                 <div id="liveTime" class="text-sm font-bold tabular-nums text-slate-800">--:--:--</div>
                 <div id="liveDate" class="text-[10px] font-semibold text-slate-400">---</div>
+                <button id="installAppBtn" onclick="installPWA()" class="hidden mt-1 text-[10px] font-bold bg-indigo-600 text-white px-2.5 py-1 rounded-full shadow-sm active:scale-95 transition">Install App</button>
             </div>
         </header>
 
@@ -362,48 +368,130 @@
 
     <script>
         /* =========================================================
-           STATE & STORAGE (OFFLINE-FIRST LOCALSTORAGE)
+           PWA MANIFEST & INSTALL SHORTCUT
         ========================================================= */
-        const STORAGE_USERS_KEY = 'biolog_users_v1';
-        const STORAGE_LOGS_KEY = 'biolog_logs_v1';
+        let deferredInstallPrompt = null;
 
-        let users = JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || '[]');
-        let logs = JSON.parse(localStorage.getItem(STORAGE_LOGS_KEY) || '[]');
-        let currentFilter = 'today';
-        let pendingAction = null;
-        let pendingUser = null;
-        let toastTimer = null;
+        (function setupInlineManifest() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#4f46e5"/><path d="M96 52c-24.3 0-44 19.7-44 44m88 0c0-24.3-19.7-44-44-44m-28 44c0-15.5 12.5-28 28-28s28 12.5 28 28c0 20-8 38-20 48m-16-48c0 18-6 34-16 44m32-44c0 12-4 24-10 34" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/></svg>`;
+            const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
 
-        function saveData() {
-            localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
-            localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(logs));
-        }
+            const manifest = {
+                name: 'BioLog Attendance',
+                short_name: 'BioLog',
+                start_url: '.',
+                display: 'standalone',
+                background_color: '#f8fafc',
+                theme_color: '#4f46e5',
+                icons: [
+                    { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+                    { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+                ]
+            };
 
-        function showToast(message, type = 'info') {
-            const toast = document.getElementById('toast');
-            toast.textContent = message;
-            toast.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-white transition-all duration-300 max-w-[90vw] text-center ' +
-                (type === 'success' ? 'bg-emerald-600 opacity-100' : type === 'error' ? 'bg-rose-600 opacity-100' : 'bg-slate-900 opacity-100');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.add('opacity-0', 'pointer-events-none');
-            }, 3000);
+            const link = document.createElement('link');
+            link.rel = 'manifest';
+            link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+            document.head.appendChild(link);
+
+            const appleIcon = document.createElement('link');
+            appleIcon.rel = 'apple-touch-icon';
+            appleIcon.href = iconUrl;
+            document.head.appendChild(appleIcon);
+        })();
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('installAppBtn');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        async function installPWA() {
+            if (!deferredInstallPrompt) {
+                showToast('Tap your browser menu → "Add to Home screen" to install.', 'info');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice.outcome === 'accepted') {
+                document.getElementById('installAppBtn').classList.add('hidden');
+                showToast('BioLog shortcut added!', 'success');
+            }
+            deferredInstallPrompt = null;
         }
 
         /* =========================================================
-           LIVE CLOCK & NAVIGATION
+           STATE & LOCAL STORAGE
+        ========================================================= */
+        const STORAGE_KEY_USERS = 'biolog_users_v1';
+        const STORAGE_KEY_LOGS = 'biolog_logs_v1';
+
+        let users = JSON.parse(localStorage.getItem(STORAGE_KEY_USERS) || '[]');
+        let logs = JSON.parse(localStorage.getItem(STORAGE_KEY_LOGS) || '[]');
+        let recordFilter = 'today';
+        let pendingAction = null; // { userId, type }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(users));
+            localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(logs));
+        }
+
+        /* =========================================================
+           LIVE CLOCK & UI HELPERS
         ========================================================= */
         function updateClock() {
             const now = new Date();
-            document.getElementById('liveTime').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            document.getElementById('liveDate').textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            const timeEl = document.getElementById('liveTime');
+            const dateEl = document.getElementById('liveDate');
+            if (timeEl) {
+                timeEl.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+            if (dateEl) {
+                dateEl.textContent = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            }
         }
 
-        function switchTab(tabName) {
+        let toastTimer = null;
+        function showToast(msg, type = 'info') {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-white transition-all duration-300 max-w-[90vw] text-center ';
+            if (type === 'success') el.classList.add('bg-emerald-600');
+            else if (type === 'error') el.classList.add('bg-rose-600');
+            else el.classList.add('bg-slate-900');
+            el.classList.remove('opacity-0', 'pointer-events-none');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
+
+        function getTodayKey() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatTime12(iso) {
+            const d = new Date(iso);
+            return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
+        }
+
+        /* =========================================================
+           TAB NAVIGATION
+        ========================================================= */
+        function switchTab(tab) {
             ['clock', 'records', 'users'].forEach(t => {
-                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
                 const nav = document.getElementById(`nav-${t}`);
-                if (t === tabName) {
+                if (t === tab) {
                     nav.classList.add('text-indigo-600', 'font-bold');
                     nav.classList.remove('text-slate-400', 'font-semibold');
                 } else {
@@ -411,22 +499,25 @@
                     nav.classList.add('text-slate-400', 'font-semibold');
                 }
             });
-            if (tabName === 'records') renderRecords();
-            if (tabName === 'users') renderUsersList();
+            if (tab === 'records') {
+                renderUserSelect();
+                renderRecords();
+            } else if (tab === 'users') {
+                renderUsersList();
+            } else {
+                renderUserSelect();
+                renderRecentLogs();
+            }
         }
 
         /* =========================================================
-           WEBAUTHN HELPERS
+           USER ENROLLMENT & MANAGEMENT
         ========================================================= */
-        function bufferToBase64Url(buffer) {
-            const bytes = new Uint8Array(buffer);
-            let binary = '';
-            bytes.forEach(b => binary += String.fromCharCode(b));
-            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        function bufferToBase64(buffer) {
+            return btoa(String.fromCharCode(...new Uint8Array(buffer)));
         }
 
-        function base64UrlToBuffer(base64url) {
-            const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+        function base64ToBuffer(base64) {
             const binary = atob(base64);
             const bytes = new Uint8Array(binary.length);
             for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -435,14 +526,18 @@
 
         async function enrollUser(useBiometric) {
             const name = document.getElementById('newUserName').value.trim();
-            const id = document.getElementById('newUserId').value.trim();
+            const empId = document.getElementById('newUserId').value.trim();
             const pin = document.getElementById('newUserPin').value.trim();
 
-            if (!name || !id) {
+            if (!name || !empId) {
                 showToast('Please enter Full Name and ID.', 'error');
                 return;
             }
-            if (users.some(u => u.id.toLowerCase() === id.toLowerCase())) {
+            if (pin && !/^\d{4}$/.test(pin)) {
+                showToast('PIN must be exactly 4 digits.', 'error');
+                return;
+            }
+            if (users.some(u => u.id === empId)) {
                 showToast('A user with this ID already exists.', 'error');
                 return;
             }
@@ -450,28 +545,21 @@
             let credentialId = null;
 
             if (useBiometric) {
-                if (!window.PublicKeyCredential) {
+                if (!window.PublicKeyCredential || !navigator.credentials) {
                     showToast('Biometrics not supported here. Use PIN/Manual mode.', 'error');
                     return;
                 }
                 try {
                     const challenge = new Uint8Array(32);
                     crypto.getRandomValues(challenge);
-                    const userIdBytes = new TextEncoder().encode(id);
+                    const userIdBytes = new TextEncoder().encode(empId);
 
-                    const credential = await navigator.credentials.create({
+                    const cred = await navigator.credentials.create({
                         publicKey: {
                             challenge,
                             rp: { name: 'BioLog Attendance' },
-                            user: {
-                                id: userIdBytes,
-                                name: id,
-                                displayName: name
-                            },
-                            pubKeyCredParams: [
-                                { type: 'public-key', alg: -7 },
-                                { type: 'public-key', alg: -257 }
-                            ],
+                            user: { id: userIdBytes, name: empId, displayName: name },
+                            pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
                             authenticatorSelection: {
                                 authenticatorAttachment: 'platform',
                                 userVerification: 'required'
@@ -479,15 +567,18 @@
                             timeout: 60000
                         }
                     });
-                    credentialId = bufferToBase64Url(credential.rawId);
+                    credentialId = bufferToBase64(cred.rawId);
                 } catch (err) {
-                    showToast(`Biometric failed: ${err.name || 'Unavailable'} (${err.message || 'Use HTTPS / GitHub Pages'})`, 'error');
+                    const reason = err && err.name === 'NotAllowedError'
+                        ? 'Cancelled or blocked (requires HTTPS).'
+                        : (err.message || 'Biometric registration failed.');
+                    showToast('Biometric error: ' + reason, 'error');
                     return;
                 }
             }
 
             users.push({
-                id,
+                id: empId,
                 name,
                 pin: pin || '',
                 credentialId,
@@ -512,433 +603,288 @@
             showToast('User removed.', 'info');
         }
 
+        function renderUserSelect() {
+            const sel = document.getElementById('userSelect');
+            const dtrSel = document.getElementById('dtrUserSelect');
+            const prevVal = sel ? sel.value : '';
+            const prevDtr = dtrSel ? dtrSel.value : '';
+
+            if (sel) {
+                sel.innerHTML = '<option value="">-- Choose enrolled user --</option>' +
+                    users.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)} (${escapeHtml(u.id)})</option>`).join('');
+                if (users.some(u => u.id === prevVal)) sel.value = prevVal;
+            }
+            if (dtrSel) {
+                dtrSel.innerHTML = users.length
+                    ? users.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('')
+                    : '<option value="">No users</option>';
+                if (users.some(u => u.id === prevDtr)) dtrSel.value = prevDtr;
+            }
+            const monthInput = document.getElementById('dtrMonthInput');
+            if (monthInput && !monthInput.value) {
+                const now = new Date();
+                monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            }
+            updateSelectedUserStatus();
+        }
+
+        function updateSelectedUserStatus() {
+            const sel = document.getElementById('userSelect');
+            const statusEl = document.getElementById('selectedUserStatus');
+            if (!sel || !statusEl) return;
+            const user = users.find(u => u.id === sel.value);
+            if (!user) {
+                statusEl.textContent = 'No user selected.';
+                return;
+            }
+            const mode = user.credentialId ? 'Biometric Enabled' : (user.pin ? 'PIN Protected' : 'Manual Mode');
+            statusEl.textContent = `Ready • ${mode}`;
+        }
+
+        function renderUsersList() {
+            const container = document.getElementById('usersList');
+            if (!container) return;
+            if (!users.length) {
+                container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">No users enrolled yet.</p>';
+                return;
+            }
+            container.innerHTML = users.map(u => `
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 flex items-center justify-between shadow-sm">
+                    <div>
+                        <div class="text-sm font-bold text-slate-800">${escapeHtml(u.name)}</div>
+                        <div class="text-[11px] text-slate-500 font-medium">${escapeHtml(u.id)} • ${u.credentialId ? 'Biometric' : (u.pin ? 'PIN' : 'Manual')}</div>
+                    </div>
+                    <button onclick="deleteUser('${escapeHtml(u.id)}')" class="text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-xl transition">Remove</button>
+                </div>
+            `).join('');
+        }
+
         /* =========================================================
-           ATTENDANCE LOGGING
+           ATTENDANCE LOGGING (BIOMETRIC + PIN FALLBACK)
         ========================================================= */
-        async function initiateAttendance(action) {
+        async function initiateAttendance(type) {
             const userId = document.getElementById('userSelect').value;
-            if (!userId) {
+            const user = users.find(u => u.id === userId);
+            if (!user) {
                 showToast('Please select a user first.', 'error');
                 return;
             }
-            const user = users.find(u => u.id === userId);
-            if (!user) return;
 
-            if (user.credentialId && window.PublicKeyCredential) {
+            if (user.credentialId && window.PublicKeyCredential && navigator.credentials) {
                 try {
                     const challenge = new Uint8Array(32);
                     crypto.getRandomValues(challenge);
                     await navigator.credentials.get({
                         publicKey: {
                             challenge,
-                            allowCredentials: [{
-                                id: base64UrlToBuffer(user.credentialId),
-                                type: 'public-key'
-                            }],
+                            allowCredentials: [{ id: base64ToBuffer(user.credentialId), type: 'public-key' }],
                             userVerification: 'required',
                             timeout: 60000
                         }
                     });
-                    recordAttendanceLog(user, action, 'Biometric');
+                    recordAttendance(user, type, 'Biometric');
+                    return;
                 } catch (err) {
                     if (user.pin) {
-                        openPinModal(user, action);
-                    } else {
-                        showToast(`Verification failed: ${err.name}`, 'error');
+                        openPinModal(user, type);
+                        showToast('Biometric failed — enter PIN instead.', 'info');
+                        return;
                     }
+                    showToast('Biometric verification cancelled.', 'error');
+                    return;
                 }
-            } else if (user.pin) {
-                openPinModal(user, action);
+            }
+
+            if (user.pin) {
+                openPinModal(user, type);
             } else {
-                recordAttendanceLog(user, action, 'Manual');
+                recordAttendance(user, type, 'Manual');
             }
         }
 
-        function openPinModal(user, action) {
-            pendingUser = user;
-            pendingAction = action;
-            document.getElementById('pinModalSubtitle').textContent = `${user.name} • TIME ${action}`;
+        function openPinModal(user, type) {
+            pendingAction = { userId: user.id, type };
+            document.getElementById('pinModalSubtitle').textContent = `${user.name} — TIME ${type}`;
             document.getElementById('pinVerifyInput').value = '';
             document.getElementById('pinModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('pinVerifyInput').focus(), 100);
         }
 
         function closePinModal() {
-            document.getElementById('pinModal').classList.add('hidden');
-            pendingUser = null;
             pendingAction = null;
+            document.getElementById('pinModal').classList.add('hidden');
         }
 
         function confirmPinAttendance() {
+            if (!pendingAction) return;
+            const user = users.find(u => u.id === pendingAction.userId);
             const entered = document.getElementById('pinVerifyInput').value.trim();
-            if (!pendingUser || entered !== pendingUser.pin) {
+            if (!user || entered !== user.pin) {
                 showToast('Incorrect PIN.', 'error');
                 return;
             }
-            recordAttendanceLog(pendingUser, pendingAction, 'PIN');
+            const type = pendingAction.type;
             closePinModal();
+            recordAttendance(user, type, 'PIN');
         }
 
-        function recordAttendanceLog(user, action, method) {
-            logs.unshift({
-                logId: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        function recordAttendance(user, type, method) {
+            const now = new Date();
+            const entry = {
+                logId: 'LOG-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
                 userId: user.id,
                 userName: user.name,
-                action,
+                type,
                 method,
-                timestamp: new Date().toISOString()
-            });
+                dateKey: getTodayKey(),
+                timestamp: now.toISOString()
+            };
+            logs.unshift(entry);
             saveData();
             renderRecentLogs();
             renderRecords();
-            showToast(`${user.name} — TIME ${action} recorded (${method})`, 'success');
+            showToast(`${user.name} • TIME ${type} recorded (${method})`, 'success');
         }
 
         /* =========================================================
-           UI RENDERING
+           RENDER LOGS & RECORDS
         ========================================================= */
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        function renderUserSelect() {
-            const select = document.getElementById('userSelect');
-            const dtrSelect = document.getElementById('dtrUserSelect');
-            const current = select.value;
-            const currentDtr = dtrSelect ? dtrSelect.value : '';
-            select.innerHTML = '<option value="">-- Choose enrolled user --</option>';
-            if (dtrSelect) dtrSelect.innerHTML = '';
-
-            users.forEach(u => {
-                const opt = document.createElement('option');
-                opt.value = u.id;
-                opt.textContent = `${u.name} (${u.id})${u.credentialId ? ' • Biometric' : ''}`;
-                select.appendChild(opt);
-
-                if (dtrSelect) {
-                    const dtrOpt = document.createElement('option');
-                    dtrOpt.value = u.id;
-                    dtrOpt.textContent = `${u.name}`;
-                    dtrSelect.appendChild(dtrOpt);
-                }
-            });
-
-            if (current && users.some(u => u.id === current)) {
-                select.value = current;
-            } else if (users.length === 1) {
-                select.value = users[0].id;
-            }
-            if (dtrSelect && currentDtr && users.some(u => u.id === currentDtr)) {
-                dtrSelect.value = currentDtr;
-            }
-            const dtrMonth = document.getElementById('dtrMonthInput');
-            if (dtrMonth && !dtrMonth.value) {
-                const now = new Date();
-                dtrMonth.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-            }
-            updateSelectedUserStatus();
-        }
-
-        function updateSelectedUserStatus() {
-            const id = document.getElementById('userSelect').value;
-            const el = document.getElementById('selectedUserStatus');
-            const user = users.find(u => u.id === id);
-            if (!user) {
-                el.textContent = users.length === 0 ? 'Enroll a user in the Users & Data tab to begin.' : 'No user selected.';
-                return;
-            }
-            const mode = user.credentialId ? 'Biometric enabled' : (user.pin ? 'PIN protected' : 'Manual mode');
-            el.textContent = `ID: ${user.id} • ${mode}`;
-        }
-
-        function renderUsersList() {
-            const container = document.getElementById('usersList');
-            if (users.length === 0) {
-                container.innerHTML = '<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No users enrolled yet.</div>';
-                return;
-            }
-            container.innerHTML = users.map(u => `
-                <div class="flex items-center justify-between bg-white border border-slate-200 rounded-2xl px-3.5 py-3 shadow-sm">
-                    <div>
-                        <div class="text-sm font-bold text-slate-900">${escapeHtml(u.name)}</div>
-                        <div class="text-[11px] text-slate-500 font-medium">${escapeHtml(u.id)} • ${u.credentialId ? 'Biometric' : (u.pin ? 'PIN' : 'Manual')}</div>
-                    </div>
-                    <button onclick="deleteUser('${escapeHtml(u.id)}')" class="text-xs font-bold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition">Remove</button>
-                </div>
-            `).join('');
-        }
-
-        function isToday(iso) {
-            const d = new Date(iso);
-            const now = new Date();
-            return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-        }
-
-        function logCardHtml(l) {
-            const dt = new Date(l.timestamp);
-            const timeStr = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const dateStr = dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-            const badgeClass = l.action === 'IN' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700';
+        function renderLogCard(l) {
+            const isIn = l.type === 'IN';
             return `
-                <div class="flex items-center justify-between bg-white border border-slate-200/80 rounded-2xl px-3.5 py-2.5 shadow-sm">
-                    <div>
-                        <div class="text-sm font-bold text-slate-900">${escapeHtml(l.userName)}</div>
-                        <div class="text-[11px] text-slate-500 font-medium">${dateStr} • ${escapeHtml(l.method)}</div>
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between shadow-sm">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[11px] ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                            ${escapeHtml(l.type)}
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-slate-800">${escapeHtml(l.userName)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtml(l.dateKey)} • ${escapeHtml(l.method)}</div>
+                        </div>
                     </div>
                     <div class="text-right">
-                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeClass}">TIME ${escapeHtml(l.action)}</span>
-                        <div class="text-xs font-bold text-slate-800 mt-0.5 tabular-nums">${timeStr}</div>
+                        <div class="text-xs font-extrabold text-slate-800 tabular-nums">${formatTime12(l.timestamp)}</div>
+                        <div class="text-[10px] text-slate-400 font-semibold">${escapeHtml(l.userId)}</div>
                     </div>
                 </div>
             `;
         }
 
         function renderRecentLogs() {
-            const todayLogs = logs.filter(l => isToday(l.timestamp)).slice(0, 5);
-            const container = document.getElementById('recentLogsList');
-            if (todayLogs.length === 0) {
-                container.innerHTML = '<div class="text-center py-5 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No logs recorded today yet.</div>';
+            const el = document.getElementById('recentLogsList');
+            if (!el) return;
+            const today = getTodayKey();
+            const recent = logs.filter(l => l.dateKey === today).slice(0, 5);
+            if (!recent.length) {
+                el.innerHTML = '<p class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No logs recorded today.</p>';
                 return;
             }
-            container.innerHTML = todayLogs.map(logCardHtml).join('');
+            el.innerHTML = recent.map(renderLogCard).join('');
         }
 
         function setRecordFilter(filter) {
-            currentFilter = filter;
-            document.getElementById('filterToday').className = filter === 'today'
-                ? 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition'
-                : 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
-            document.getElementById('filterAll').className = filter === 'all'
-                ? 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition'
-                : 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            recordFilter = filter;
+            const tBtn = document.getElementById('filterToday');
+            const aBtn = document.getElementById('filterAll');
+            if (filter === 'today') {
+                tBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition';
+                aBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            } else {
+                aBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition';
+                tBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            }
             renderRecords();
         }
 
         function renderRecords() {
-            const q = document.getElementById('searchRecords').value.trim().toLowerCase();
-            let filtered = currentFilter === 'today' ? logs.filter(l => isToday(l.timestamp)) : logs;
-            if (q) {
-                filtered = filtered.filter(l => l.userName.toLowerCase().includes(q) || l.userId.toLowerCase().includes(q));
-            }
-            const container = document.getElementById('recordsList');
-            if (filtered.length === 0) {
-                container.innerHTML = '<div class="text-center py-8 text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No matching records found.</div>';
+            const el = document.getElementById('recordsList');
+            if (!el) return;
+            const q = (document.getElementById('searchRecords')?.value || '').trim().toLowerCase();
+            const today = getTodayKey();
+            const filtered = logs.filter(l => {
+                if (recordFilter === 'today' && l.dateKey !== today) return false;
+                if (q && !l.userName.toLowerCase().includes(q) && !l.userId.toLowerCase().includes(q)) return false;
+                return true;
+            });
+            if (!filtered.length) {
+                el.innerHTML = '<p class="text-xs text-slate-400 text-center py-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200">No matching records found.</p>';
                 return;
             }
-            container.innerHTML = filtered.map(logCardHtml).join('');
+            el.innerHTML = filtered.map(renderLogCard).join('');
         }
 
         /* =========================================================
-           BACKUP, RESTORE & CSV EXPORT
+           CIVIL SERVICE FORM 48 (DTR) SIDE-BY-SIDE PRINT
         ========================================================= */
-        function exportJSON() {
-            const payload = {
-                app: 'BioLog',
-                version: 1,
-                exportedAt: new Date().toISOString(),
-                users,
-                logs
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const datePart = new Date().toISOString().slice(0, 10);
-            a.href = url;
-            a.download = `biolog-backup-${datePart}.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('JSON backup downloaded!', 'success');
-        }
-
-        function importJSON(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (!Array.isArray(data.users) || !Array.isArray(data.logs)) {
-                        throw new Error('Invalid backup format.');
-                    }
-                    const existingUserIds = new Set(users.map(u => u.id));
-                    data.users.forEach(u => {
-                        if (!existingUserIds.has(u.id)) users.push(u);
-                    });
-                    const existingLogIds = new Set(logs.map(l => l.logId));
-                    data.logs.forEach(l => {
-                        if (!existingLogIds.has(l.logId)) logs.push(l);
-                    });
-                    logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                    saveData();
-                    renderUserSelect();
-                    renderUsersList();
-                    renderRecentLogs();
-                    renderRecords();
-                    showToast('Backup restored and merged!', 'success');
-                } catch (err) {
-                    showToast('Invalid JSON backup file.', 'error');
-                }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
-        }
-
-        function exportCSV() {
-            if (logs.length === 0) {
-                showToast('No logs to export.', 'error');
+        function printCSForm48() {
+            const userId = document.getElementById('dtrUserSelect').value;
+            const monthVal = document.getElementById('dtrMonthInput').value;
+            const user = users.find(u => u.id === userId);
+            if (!user) {
+                showToast('Enroll and select an employee first.', 'error');
                 return;
             }
-            const header = ['Date', 'Time', 'User ID', 'Name', 'Action', 'Method'];
-            const rows = [header.join(',')];
-            logs.forEach(l => {
-                const dt = new Date(l.timestamp);
-                const dateStr = dt.toLocaleDateString();
-                const timeStr = dt.toLocaleTimeString();
-                rows.push([
-                    `"${dateStr}"`,
-                    `"${timeStr}"`,
-                    `"${String(l.userId).replace(/"/g, '""')}"`,
-                    `"${String(l.userName).replace(/"/g, '""')}"`,
-                    `"${l.action}"`,
-                    `"${l.method}"`
-                ].join(','));
-            });
-            const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `biolog-records-${new Date().toISOString().slice(0, 10)}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('CSV exported!', 'success');
-        }
+            if (!monthVal) {
+                showToast('Please select a month.', 'error');
+                return;
+            }
 
-        function openClearModal() {
-            document.getElementById('clearModal').classList.remove('hidden');
-        }
-        function closeClearModal() {
-            document.getElementById('clearModal').classList.add('hidden');
-        }
-        function clearAllData() {
-            users = [];
-            logs = [];
-            saveData();
-            closeClearModal();
-            renderUserSelect();
-            renderUsersList();
-            renderRecentLogs();
-            renderRecords();
-            showToast('All local data cleared.', 'info');
-        }
+            const [yearStr, monStr] = monthVal.split('-');
+            const year = parseInt(yearStr, 10);
+            const monthIdx = parseInt(monStr, 10) - 1;
+            const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+            const monthName = new Date(year, monthIdx, 1).toLocaleString('en-US', { month: 'long' });
+            const periodLabel = `${monthName} 1-${daysInMonth}, ${year}`;
 
-        /* =========================================================
-           CS FORM 48 (DTR) SIDE-BY-SIDE GENERATOR & PRINT
-        ========================================================= */
-        function formatDtrTime(dateObj) {
-            let h = dateObj.getHours();
-            const m = String(dateObj.getMinutes()).padStart(2, '0');
-            const period = h >= 12 ? 'pm' : 'am';
-            h = h % 12 || 12;
-            return `${h}:${m} ${period}`;
-        }
-
-        function buildSingleDtrHtml(user, year, monthIndex) {
-            const monthNames = [
-                'January', 'February', 'March', 'April', 'May', 'June',
-                'July', 'August', 'September', 'October', 'November', 'December'
-            ];
-            const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-            const monthLabel = `${monthNames[monthIndex]} 1-${daysInMonth}, ${year}`;
-
-            const monthLogs = logs
-                .filter(l => {
-                    if (l.userId !== user.id) return false;
-                    const dt = new Date(l.timestamp);
-                    return dt.getFullYear() === year && dt.getMonth() === monthIndex;
-                })
-                .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-
-            const byDay = {};
-            monthLogs.forEach(l => {
-                const dt = new Date(l.timestamp);
-                const day = dt.getDate();
-                if (!byDay[day]) byDay[day] = [];
-                byDay[day].push({ dt, action: l.action });
-            });
-
-            let rowsHtml = '';
-            for (let d = 1; d <= 31; d++) {
-                if (d > daysInMonth) {
-                    rowsHtml += `<tr><td class="dtr-day-cell">${d}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+            const dayRows = [];
+            for (let day = 1; day <= 31; day++) {
+                if (day > daysInMonth) {
+                    dayRows.push(`<tr><td class="dtr-day-cell">${day}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`);
                     continue;
                 }
-                const dayDate = new Date(year, monthIndex, d);
-                const dow = dayDate.getDay();
-                const dayEntries = byDay[d] || [];
+                const dateObj = new Date(year, monthIdx, day);
+                const dow = dateObj.getDay();
+                const dateKey = `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayLogs = logs
+                    .filter(l => l.userId === user.id && l.dateKey === dateKey)
+                    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
-                if ((dow === 0 || dow === 6) && dayEntries.length === 0) {
+                if ((dow === 0 || dow === 6) && !dayLogs.length) {
                     const label = dow === 0 ? 'SUNDAY' : 'SATURDAY';
-                    rowsHtml += `<tr>
-                        <td class="dtr-day-cell">${d}</td>
-                        <td colspan="4" class="dtr-weekend">${label}</td>
-                        <td></td><td></td>
-                    </tr>`;
+                    dayRows.push(`<tr><td class="dtr-day-cell">${day}</td><td colspan="6" class="dtr-weekend">${label}</td></tr>`);
                     continue;
                 }
 
-                let amIn = '', amOut = '', pmIn = '', pmOut = '';
-                const amLogs = dayEntries.filter(e => e.dt.getHours() < 12 || (e.dt.getHours() === 12 && e.action === 'OUT' && !amOut));
-                const pmLogs = dayEntries.filter(e => !amLogs.includes(e));
+                const amIn = dayLogs.find(l => l.type === 'IN' && new Date(l.timestamp).getHours() < 12);
+                const amOut = dayLogs.find(l => l.type === 'OUT' && new Date(l.timestamp).getHours() < 13);
+                const pmIn = dayLogs.find(l => l.type === 'IN' && new Date(l.timestamp).getHours() >= 12);
+                const pmOut = [...dayLogs].reverse().find(l => l.type === 'OUT' && new Date(l.timestamp).getHours() >= 13);
 
-                amLogs.forEach(e => {
-                    const t = formatDtrTime(e.dt);
-                    if (e.action === 'IN' && !amIn) amIn = t;
-                    else if (e.action === 'OUT' && !amOut) amOut = t;
-                });
-                pmLogs.forEach(e => {
-                    const t = formatDtrTime(e.dt);
-                    if (e.action === 'IN' && !pmIn) pmIn = t;
-                    else if (e.action === 'OUT') pmOut = t;
-                });
-
-                rowsHtml += `<tr>
-                    <td class="dtr-day-cell">${d}</td>
-                    <td>${amIn}</td>
-                    <td>${amOut}</td>
-                    <td>${pmIn}</td>
-                    <td>${pmOut}</td>
-                    <td></td>
-                    <td></td>
-                </tr>`;
+                dayRows.push(`
+                    <tr>
+                        <td class="dtr-day-cell">${day}</td>
+                        <td>${amIn ? formatTime12(amIn.timestamp) : ''}</td>
+                        <td>${amOut ? formatTime12(amOut.timestamp) : ''}</td>
+                        <td>${pmIn ? formatTime12(pmIn.timestamp) : ''}</td>
+                        <td>${pmOut ? formatTime12(pmOut.timestamp) : ''}</td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                `);
             }
 
-            return `
+            const halfHtml = `
                 <div class="dtr-half">
                     <div class="dtr-title">CIVIL SERVICE FORM 48</div>
                     <div class="dtr-name-line">${escapeHtml(user.name)}</div>
-                    <div class="dtr-meta-row">
-                        <span>For the month of</span>
-                        <span class="dtr-underline">${monthLabel}</span>
-                    </div>
+                    <div class="dtr-meta-row"><span>For the month of</span><span class="dtr-underline">${escapeHtml(periodLabel)}</span></div>
                     <div class="dtr-subhead">Office Hours for arrival &amp; departure</div>
-                    <div class="dtr-meta-row">
-                        <span>Regular Days:</span>
-                        <span class="dtr-underline"></span>
-                    </div>
-                    <div class="dtr-meta-row">
-                        <span>Saturdays:</span>
-                        <span class="dtr-underline"></span>
-                    </div>
-
+                    <div class="dtr-meta-row"><span>Regular Days:</span><span class="dtr-underline"></span></div>
+                    <div class="dtr-meta-row"><span>Saturdays:</span><span class="dtr-underline"></span></div>
                     <table class="dtr-table">
                         <thead>
                             <tr>
-                                <th rowspan="2" class="dtr-day-cell"></th>
+                                <th rowspan="2"></th>
                                 <th colspan="2">AM</th>
                                 <th colspan="2">PM</th>
                                 <th colspan="2">Undertime</th>
@@ -953,7 +899,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            ${rowsHtml}
+                            ${dayRows.join('')}
                             <tr class="dtr-total-row">
                                 <td colspan="5">Total</td>
                                 <td></td>
@@ -961,7 +907,6 @@
                             </tr>
                         </tbody>
                     </table>
-
                     <div class="dtr-cert">
                         I certify to my honor that the above is true and correct report of the hours of work performed, record of which was made daily at the time of arrival and departure from office.
                     </div>
@@ -970,32 +915,114 @@
                     <div class="dtr-sig-line"></div>
                 </div>
             `;
+
+            document.getElementById('dtrPrintContainer').innerHTML = halfHtml + halfHtml;
+            window.print();
         }
 
-        function printCSForm48() {
-            const userId = document.getElementById('dtrUserSelect').value;
-            const monthVal = document.getElementById('dtrMonthInput').value;
+        /* =========================================================
+           BACKUP, RESTORE, EXPORT & CLEAR
+        ========================================================= */
+        function exportJSON() {
+            const payload = {
+                app: 'BioLog',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                users,
+                logs
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `biolog-backup-${getTodayKey()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON backup downloaded!', 'success');
+        }
 
-            if (!userId) {
-                showToast('Please enroll/select a user first.', 'error');
-                return;
-            }
-            if (!monthVal) {
-                showToast('Please select a month.', 'error');
-                return;
-            }
-            const user = users.find(u => u.id === userId);
-            if (!user) return;
+        function importJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.users)) {
+                        const existingIds = new Set(users.map(u => u.id));
+                        data.users.forEach(u => {
+                            if (u && u.id && !existingIds.has(u.id)) {
+                                users.push(u);
+                                existingIds.add(u.id);
+                            }
+                        });
+                    }
+                    if (Array.isArray(data.logs)) {
+                        const existingLogIds = new Set(logs.map(l => l.logId));
+                        data.logs.forEach(l => {
+                            if (l && l.logId && !existingLogIds.has(l.logId)) {
+                                logs.push(l);
+                                existingLogIds.add(l.logId);
+                            }
+                        });
+                        logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    }
+                    saveData();
+                    renderUserSelect();
+                    renderUsersList();
+                    renderRecentLogs();
+                    renderRecords();
+                    showToast('Backup restored & merged!', 'success');
+                } catch (err) {
+                    showToast('Invalid JSON backup file.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
 
-            const [yearStr, monthStr] = monthVal.split('-');
-            const year = parseInt(yearStr, 10);
-            const monthIndex = parseInt(monthStr, 10) - 1;
+        function exportCSV() {
+            const header = ['Log ID', 'Employee ID', 'Name', 'Type', 'Method', 'Date', 'Time'];
+            const rows = [header.join(',')];
+            logs.forEach(l => {
+                rows.push([
+                    l.logId,
+                    l.userId,
+                    '"' + String(l.userName || '').replace(/"/g, '""') + '"',
+                    l.type,
+                    l.method,
+                    l.dateKey,
+                    formatTime12(l.timestamp)
+                ].join(','));
+            });
+            const blob = new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `biolog-logs-${getTodayKey()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV exported!', 'success');
+        }
 
-            const singleForm = buildSingleDtrHtml(user, year, monthIndex);
-            const printContainer = document.getElementById('dtrPrintContainer');
-            printContainer.innerHTML = singleForm + singleForm;
+        function openClearModal() {
+            document.getElementById('clearModal').classList.remove('hidden');
+        }
 
-            window.print();
+        function closeClearModal() {
+            document.getElementById('clearModal').classList.add('hidden');
+        }
+
+        function clearAllData() {
+            users = [];
+            logs = [];
+            saveData();
+            closeClearModal();
+            renderUserSelect();
+            renderUsersList();
+            renderRecentLogs();
+            renderRecords();
+            showToast('All local data cleared.', 'info');
         }
 
         /* =========================================================
