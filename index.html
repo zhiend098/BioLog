@@ -82,7 +82,7 @@
                 font-weight: bold;
                 font-size: 11pt;
                 letter-spacing: 0.5px;
-                margin: 10px 0 18px 0;
+                margin-bottom: 14px;
             }
             .dtr-name-line {
                 text-align: center;
@@ -769,12 +769,25 @@
                             <div class="text-[11px] text-slate-500">${escapeHtml(l.dateKey)} • ${escapeHtml(l.method)}</div>
                         </div>
                     </div>
-                    <div class="text-right">
-                        <div class="text-xs font-extrabold text-slate-800 tabular-nums">${formatTime12(l.timestamp)}</div>
-                        <div class="text-[10px] text-slate-400 font-semibold">${escapeHtml(l.userId)}</div>
+                    <div class="flex items-center gap-2">
+                        <div class="text-right">
+                            <div class="text-xs font-extrabold text-slate-800 tabular-nums">${formatTime12(l.timestamp)}</div>
+                            <div class="text-[10px] text-slate-400 font-semibold">${escapeHtml(l.userId)}</div>
+                        </div>
+                        <button onclick="deleteLog('${escapeHtml(l.logId)}')" title="Delete record" aria-label="Delete record" class="p-2 rounded-xl text-rose-500 hover:bg-rose-50 active:scale-95 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
                     </div>
                 </div>
             `;
+        }
+
+        function deleteLog(logId) {
+            logs = logs.filter(l => l.logId !== logId);
+            saveData();
+            renderRecentLogs();
+            renderRecords();
+            showToast('Record deleted.', 'info');
         }
 
         function renderRecentLogs() {
